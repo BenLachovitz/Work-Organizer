@@ -1135,6 +1135,17 @@ code path instead of writing and deleting real rows, consistent with this projec
 
 ---
 
+## Additions between Step AL and Step AM (12–26 November 2026) — recorded on 14 December
+
+Shipped under 2.30.2 without a tag; full account in spec §1.35.1.
+
+- Manager handover: promote/demote, protected account, silenced guard (migrations 71–74,
+  `npm run test:employeerole`, which writes to production — check its fixture week first).
+- Warning for a finished week that was never published; the work log shows real load errors.
+- Guards can read any published roster, fixing gaps in work-log seeding (migration 75).
+- Calendar export (`.ics`) on the guard home screen (`npm run test:ics`).
+- `npm audit fix` for five high-severity Dependabot alerts (4 November).
+
 ## Step AM (14 December 2026) — patrol heading and morning order
 
 v2.31.0, spec §1.36. A **סיור** row heading level with the first name of every morning cell (on-screen
@@ -1294,7 +1305,8 @@ rejected the push — often a stale subscription that's already been pruned by t
 - 70 migrations applied, tracked in a `schema_migrations` ledger — 58–65 belong to the work-log-
   salary feature (Step AH above), 66 re-adds `phone_number` for Step AJ's tap-to-call/WhatsApp icons,
   67 adds Step AK's sticky-default tables/RPC, 68–69 are the same-day WHERE-clause fix (v2.30.1),
-  70 adds Step AL's `work_log_entries.deleted_at` soft-delete column (v2.30.2)
+  70 adds Step AL's `work_log_entries.deleted_at` soft-delete column (v2.30.2). Files now go up to 75: 71–74 are the
+  manager handover and 75 the roster read policy
 
 ### Current database contents (24 October 2026)
 
@@ -1330,6 +1342,7 @@ npm run seed:testweek    # load a week of guard availability
 npm run preview:week     # read-only: what the MOCK would produce
 npm run preview:cpsat    # the same input through CP-SAT
 npm run test:cloud       # all ten cloud suites against the live project
+npm run test:ics         # calendar-export unit checks
 npm run generate:icons   # regenerate public/icons/* from materials/Work-Organizer Icon.jpeg
 ```
 

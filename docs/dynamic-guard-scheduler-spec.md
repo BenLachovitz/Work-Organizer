@@ -414,6 +414,42 @@ docs/BACKLOG.md's Step AL.
 
 ---
 
+### 1.35.1 Additions shipped after 2.30.2 without a version bump (4–26 November 2026)
+
+Recorded after the fact (14 December 2026). These went to production under 2.30.2, with no tag of
+their own.
+
+**Manager handover (12 November, migrations 71–74).**
+
+- **Roles.** Team management can promote a registered guard to manager and demote a manager back
+  (`set_employee_role`). Demoting asks for a second click. The function refuses to demote the last
+  remaining manager. You may demote yourself; the app then re-reads your own profile
+  (`refreshProfile`).
+- **Protected account.** `profiles.is_protected` makes `set_employee_role` refuse any role change to
+  that row. No screen or function writes it: it is set by hand in the database. Migration 74 stops a
+  guard setting it on their own row.
+- **Silenced guard ("מצב תמיכה בלבד").** `profiles.is_silenced`, reversible. A silenced guard is left
+  out of the solver's candidates, submission tracking, the weekly team list, and the deadline,
+  reminder and roster-published pushes, and sees no "טרם הגשת" warning. Login, role and `is_active`
+  are untouched, they can still submit, and their name still shows on existing rosters. Managers
+  cannot be bypassed: a guard cannot change the flag on their own row.
+
+**Never-published past week (26 November).** In the archive strip a finished week with no published
+run has a red dot, and its badge reads **שבוע שהסתיים ומעולם לא פורסם**. The work log is seeded only
+from published rosters, so such a week otherwise goes unnoticed. The monthly work log also shows the
+real error when loading fails, not an empty month.
+
+**Work log and old rosters (26 November, migration 75).** A guard may now read **any published**
+week's run and assignments (§7.2). Before, the current-week floor meant a week not opened in time
+could never be seeded into their work log. The roster screens still hide past weeks, through their
+own filter in `useVisibleRosters()`.
+
+**Calendar export (26 November).** The guard home screen has **הוספת המשמרות שלי ליומן**, which
+downloads an `.ics` file of the guard's own shifts from today onward in the visible published weeks
+(`src/lib/exportIcs.ts`, `npm run test:ics`). It is a one-time copy, not a live subscription.
+
+---
+
 ### 1.36 Changes in Version 2.31.0 — patrol heading and morning order (14 December 2026)
 
 The first guard listed in each morning cell is that day's patrol guard. The roster table now says so
@@ -1537,11 +1573,12 @@ CREATE POLICY targets_read ON weekly_guard_targets
 CREATE POLICY targets_manager_write ON weekly_guard_targets
   FOR ALL TO authenticated USING (is_manager()) WITH CHECK (is_manager());
 
--- schedule_runs: guards see a published run only for the CURRENT or a future
--- week. Past weeks are manager-only (§12.2) and the cut is absolute.
+-- schedule_runs: guards may read any published run (migration 75), so the work
+-- log can be seeded from past weeks. The roster screens hide past weeks
+-- themselves (useVisibleRosters()).
 CREATE POLICY runs_read ON schedule_runs
   FOR SELECT TO authenticated
-  USING (is_manager() OR (is_published AND week_start >= current_week_start()));
+  USING (is_manager() OR is_published);
 CREATE POLICY runs_manager_write ON schedule_runs
   FOR ALL TO authenticated USING (is_manager()) WITH CHECK (is_manager());
 
@@ -1550,8 +1587,7 @@ CREATE POLICY assign_read ON schedule_assignments
   FOR SELECT TO authenticated USING (
     EXISTS (SELECT 1 FROM schedule_runs r
             WHERE r.id = schedule_assignments.run_id
-              AND (is_manager()
-                   OR (r.is_published AND r.week_start >= current_week_start())))
+              AND (is_manager() OR r.is_published))
   );
 CREATE POLICY assign_manager_write ON schedule_assignments
   FOR ALL TO authenticated USING (is_manager()) WITH CHECK (is_manager());
