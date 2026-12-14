@@ -34,7 +34,7 @@ async function invokeResetPin(body: {
 
 /**
  * Team CRUD -- add an employee, delete one (claimed or still pending), and
- * edit the default כמות each seeds a new week with.
+ * edit their phone, role and silence flag.
  *
  * `claim-code`, the one publicly-reachable unauthenticated write path in the
  * system, is untouched by any of this -- registration is still the guard's
@@ -139,30 +139,9 @@ export function useResetGuardPin() {
  * week from now on reads it from there), roster_codes before -- the caller
  * passes `profileId: null` to mean "still pending".
  */
-export function useUpdateDefaultKamut() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: {
-      employeeCode: string;
-      profileId: string | null;
-      value: number;
-    }) => {
-      const db = requireSupabase();
-      const { error } = input.profileId
-        ? await db.from('profiles').update({ default_kamut: input.value }).eq('id', input.profileId)
-        : await db
-            .from('roster_codes')
-            .update({ default_kamut: input.value })
-            .eq('employee_code', input.employeeCode);
-      if (error) throw new Error(error.message);
-    },
-    onSuccess: () => void invalidateCodes(qc),
-  });
-}
-
 /**
  * Sets or clears a guard's phone number -- same dual-table shape as
- * useUpdateDefaultKamut(): profiles once claimed, roster_codes before. The
+ * other per-employee fields: profiles once claimed, roster_codes before. The
  * caller passes an already-normalized E.164 string (see src/lib/phone.ts),
  * or null to clear a number back out.
  */
@@ -221,7 +200,7 @@ export function useSetEmployeeRole() {
 /**
  * Toggles the silenced ("support mode only") flag -- a direct write to
  * profiles.is_silenced, same immediate, no-confirm shape as
- * useUpdateDefaultKamut(). Unlike that hook there is no roster_codes branch:
+ * useUpdateEmployeePhone(). Unlike that hook there is no roster_codes branch:
  * this control only ever shows for an already-claimed row in TeamManagement
  * (profileId is never null there), since silencing a not-yet-claimed
  * invitation is meaningless (migration 72).

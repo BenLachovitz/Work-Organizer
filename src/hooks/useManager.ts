@@ -7,7 +7,7 @@ import type {
   WeeklySubmission,
   WishPreference,
 } from '@/types/database';
-import type { DateKey } from '@/lib/dates';
+import { guardVisibleWeekFloor, type DateKey } from '@/lib/dates';
 import { weekKeys } from '@/hooks/useWeeks';
 import {
   MAX_SHIFTS_PER_WEEK,
@@ -409,9 +409,13 @@ export function useManagerDeleteSubmission() {
   });
 }
 
+/** Shared by every כמות save, so "generate" can wait for all of them. */
+export const KAMUT_MUTATION_KEY = ['kamut'] as const;
+
 export function useSetGuardTarget() {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: KAMUT_MUTATION_KEY,
     mutationFn: async (input: { weekStart: DateKey; guardId: string; kamut: number }) => {
       const clamped = Math.max(0, Math.min(MAX_SHIFTS_PER_WEEK, Math.round(input.kamut)));
       const { error } = await requireSupabase()
@@ -426,9 +430,50 @@ export function useSetGuardTarget() {
         );
       if (error) throw new Error(error.message);
     },
-    onSuccess: (_d, input) => {
-      void qc.invalidateQueries({ queryKey: managerKeys.week(input.weekStart) });
+    // Returned, so the mutation stays pending until the new value has been
+    // re-read: generating reads it from that cache (and writes it back).
+    onSuccess: (_d, input) =>
+      qc.invalidateQueries({ queryKey: managerKeys.week(input.weekStart) }),
+  });
+}
+
+/**
+ * Makes a week's כמות the guard's permanent value: profiles.default_kamut, plus
+ * any later week already seeded with the old value. A later week whose number
+ * was changed by hand is left alone.
+ */
+export function useMakeKamutPermanent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: KAMUT_MUTATION_KEY,
+    mutationFn: async (input: {
+      weekStart: DateKey;
+      guardId: string;
+      value: number;
+      previous: number;
+    }) => {
+      const db = requireSupabase();
+      const { error } = await db
+        .from('profiles')
+        .update({ default_kamut: input.value })
+        .eq('id', input.guardId);
+      if (error) throw new Error(error.message);
+
+      const { error: laterError } = await db
+        .from('weekly_guard_targets')
+        .update({ configured_kamut: input.value })
+        .eq('guard_id', input.guardId)
+        .eq('configured_kamut', input.previous)
+        .gt('week_start', input.weekStart)
+        // Never rewrite a week that has already passed.
+        .gte('week_start', guardVisibleWeekFloor());
+      if (laterError) throw new Error(laterError.message);
     },
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ['managerWeek'] }),
+        qc.invalidateQueries({ queryKey: managerKeys.codes }),
+      ]),
   });
 }
 

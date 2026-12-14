@@ -1,5 +1,5 @@
 import { Suspense, lazy, type ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
@@ -23,17 +23,11 @@ const ManagerDashboard = lazy(() =>
 const TeamManagement = lazy(() =>
   import('@/pages/TeamManagement').then((m) => ({ default: m.TeamManagement })),
 );
-const ManagerPreferences = lazy(() =>
-  import('@/pages/ManagerPreferences').then((m) => ({ default: m.ManagerPreferences })),
-);
 const ManagerSettings = lazy(() =>
   import('@/pages/ManagerSettings').then((m) => ({ default: m.ManagerSettings })),
 );
-const ManagerSummary = lazy(() =>
-  import('@/pages/ManagerSummary').then((m) => ({ default: m.ManagerSummary })),
-);
-const ManagerRoster = lazy(() =>
-  import('@/pages/ManagerRoster').then((m) => ({ default: m.ManagerRoster })),
+const ManagerWeek = lazy(() =>
+  import('@/pages/ManagerWeek').then((m) => ({ default: m.ManagerWeek })),
 );
 
 const queryClient = new QueryClient({
@@ -71,6 +65,15 @@ function ManagerOnly({ children }: { children: ReactNode }) {
   if (status === 'signedOut') return <Navigate to="/login" replace />;
   if (!isManager) return <Navigate to="/" replace />;
   return <>{children}</>;
+}
+
+/** The weekly summary, preferences and roster pages are now one page. Old
+ *  addresses still arrive from bookmarks and from push notifications
+ *  (send-notifications links to /manage/preferences). */
+function ToManagerWeek({ tab }: { tab: 'team' | 'roster' }) {
+  const params = new URLSearchParams(useLocation().search);
+  params.set('tab', tab);
+  return <Navigate to={`/manage/week?${params}`} replace />;
 }
 
 function LoginRoute() {
@@ -137,11 +140,11 @@ function AppRoutes() {
         }
       />
       <Route
-        path="/manage/preferences"
+        path="/manage/week"
         element={
           <ManagerOnly>
             <Suspense fallback={<FullScreenLoader />}>
-              <ManagerPreferences />
+              <ManagerWeek />
             </Suspense>
           </ManagerOnly>
         }
@@ -156,26 +159,9 @@ function AppRoutes() {
           </ManagerOnly>
         }
       />
-      <Route
-        path="/manage/summary"
-        element={
-          <ManagerOnly>
-            <Suspense fallback={<FullScreenLoader />}>
-              <ManagerSummary />
-            </Suspense>
-          </ManagerOnly>
-        }
-      />
-      <Route
-        path="/manage/roster"
-        element={
-          <ManagerOnly>
-            <Suspense fallback={<FullScreenLoader />}>
-              <ManagerRoster />
-            </Suspense>
-          </ManagerOnly>
-        }
-      />
+      <Route path="/manage/summary" element={<ToManagerWeek tab="team" />} />
+      <Route path="/manage/preferences" element={<ToManagerWeek tab="team" />} />
+      <Route path="/manage/roster" element={<ToManagerWeek tab="roster" />} />
       <Route
         path="*"
         element={

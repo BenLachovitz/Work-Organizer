@@ -1,5 +1,8 @@
-import { Badge, Stepper } from '@/components/ui';
+import type { ReactNode } from 'react';
+import { KamutControl } from '@/components/manager/KamutControl';
+import { Badge, Button } from '@/components/ui';
 import type { GuardRow } from '@/hooks/useManager';
+import type { DateKey } from '@/lib/dates';
 
 const STATE_BADGE = {
   filled: { tone: 'green' as const, label: 'הגיש' },
@@ -7,9 +10,8 @@ const STATE_BADGE = {
   none: { tone: 'rose' as const, label: 'טרם הגיש' },
 };
 
-/** The one-line summary shown on the TeamTable's Collapsible header (its
- *  call site owns the header now; this stays the single source of truth for
- *  the two numbers in it). */
+/** The one-line summary shown above the TeamTable (its call site owns the
+ *  header; this stays the single source of truth for the two numbers in it). */
 export function summarizeTeam(rows: GuardRow[]): string {
   const submitted = rows.filter((r) => r.state !== 'none').length;
   const totalKamut = rows.reduce((sum, r) => sum + r.effectiveKamut, 0);
@@ -18,14 +20,17 @@ export function summarizeTeam(rows: GuardRow[]): string {
 
 export function TeamTable({
   rows,
-  onSetKamut,
-  savingGuardId,
-  locked,
+  weekStart,
+  openGuardId,
+  onToggle,
+  renderDetail,
 }: {
   rows: GuardRow[];
-  onSetKamut: (guardId: string, kamut: number) => void;
-  savingGuardId?: string | null;
-  locked?: boolean;
+  weekStart: DateKey;
+  openGuardId: string | null;
+  onToggle: (guardId: string) => void;
+  /** What opens under a guard's row -- their preferences. */
+  renderDetail: (row: GuardRow) => ReactNode;
 }) {
   return (
     <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -94,25 +99,19 @@ export function TeamTable({
                 )}
               </div>
 
-              <div className="shrink-0 text-center">
-                <p className="mb-1 text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500">
-                  כמות
-                </p>
-                <Stepper
-                  value={row.configuredKamut}
-                  disabled={locked || savingGuardId === row.guard.id}
-                  onChange={(v) => onSetKamut(row.guard.id, v)}
-                />
-              </div>
+              <KamutControl weekStart={weekStart} guard={row.guard} value={row.configuredKamut} />
             </div>
 
             {/* The override is shown BEFORE generation, not discovered after.
                 A manager who sets 4 for someone who marked 2 days should find
                 out here, while they can still phone them. */}
-            {row.lowered && (
+            {row.lowered && row.state !== 'none' && (
               <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800 dark:bg-amber-950/50 dark:text-amber-400">
-                סימן {row.availableDays} ימים בלבד - היעד בפועל יהיה{' '}
-                <strong>{row.effectiveKamut}</strong> במקום {row.configuredKamut}
+                {/* Name the real reason: their own request, or too few days. */}
+                {row.requestedShifts === row.effectiveKamut
+                  ? `ביקש ${row.requestedShifts} משמרות`
+                  : `סימן ${row.availableDays} ימים בלבד`}{' '}
+                - היעד בפועל יהיה <strong>{row.effectiveKamut}</strong> במקום {row.configuredKamut}
               </p>
             )}
             {row.state === 'none' && row.configuredKamut > 0 && (
@@ -120,6 +119,17 @@ export function TeamTable({
                 טרם הגיש - היעד יירד ל-0 אם לא יגיש עד מועד הסגירה
               </p>
             )}
+
+            <Button
+              size="sm"
+              variant="ghost"
+              className="mt-1"
+              aria-expanded={openGuardId === row.guard.id}
+              onClick={() => onToggle(row.guard.id)}
+            >
+              העדפות {openGuardId === row.guard.id ? '▴' : '▾'}
+            </Button>
+            {openGuardId === row.guard.id && renderDetail(row)}
           </div>
         );
       })}

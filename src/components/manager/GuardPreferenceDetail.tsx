@@ -10,7 +10,7 @@ import type { WishPreference } from '@/types/database';
  * the interactive WeeklyPreferenceForm: that component is built to edit ONE
  * guard's week at a time with a deadline card, 12h summary, notes textarea
  * and submit button -- too heavy for scanning several guards at once. Edit
- * mode (ManagerPreferences.tsx) swaps this out for the real form instead of
+ * mode (GuardPreferenceSection.tsx) swaps this out for the real form instead of
  * extending this one to also handle writes.
  */
 export function GuardPreferenceDetail({

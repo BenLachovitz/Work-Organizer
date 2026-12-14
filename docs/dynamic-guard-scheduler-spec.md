@@ -1,6 +1,6 @@
 # TECHNICAL SPECIFICATION & ARCHITECTURE BLUEPRINT: AUTOMATED SECURITY GUARD SCHEDULER
 
-**Version:** 2.31.0 (build steps A–Y complete plus the double-shift display setting, the
+**Version:** 2.32.0 (build steps A–Y complete plus the double-shift display setting, the
 draft-preview export change, manager PIN-reset, a stale-past-week guard-view fix, two roster-
 editor polish items — an optionally coverage-occupying placeholder and split afternoon-
 segment shifts — the Yom Kippur special-coverage feature, the personal work log +
@@ -425,6 +425,20 @@ No schema change: `save_run_assignments` already rewrites the rows in the order 
 the guard view now sorts by date in the browser (a stable sort) instead of in the query. **Known
 limit:** without an order column the database does not formally guarantee that order; add one if names
 are ever seen to switch places.
+
+### 1.37 Changes in Version 2.32.0 — one weekly manager page (14 December 2026)
+
+`/manage/summary`, `/manage/preferences` and `/manage/roster` are merged into `/manage/week?week=&tab=`
+(`ManagerWeek`), and the old addresses redirect there, so push notifications that link to
+`/manage/preferences` still work. **צוות** tab: availability matrix, then one row per guard with status,
+כמות and that guard's preferences on demand. **סידור** tab: generate, roster/editor, versions, export,
+notify. A **כמות משמרות** panel changes values over the roster and generates again, and a new version is
+now selected as soon as it is generated.
+
+כמות has one control (`KamutControl`). The stepper sets this week only; **קבע כקבוע** also writes
+`profiles.default_kamut` and any later, already-seeded week that still held the old value. The
+per-employee default control on team management is removed (the add-employee form keeps it). References
+in this document to the three old pages describe the behaviour now in the two tabs. No schema change.
 
 ## 2. OPERATIONAL SCHEDULING RULES
 
@@ -3425,4 +3439,4 @@ writing to it.
 
 ---
 
-_Specification v2.31.0 — revised 14 December 2026._
+_Specification v2.32.0 — revised 14 December 2026._

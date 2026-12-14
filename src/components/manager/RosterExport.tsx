@@ -18,7 +18,7 @@ import type { Profile, ScheduleAssignment } from '@/types/database';
  * the group chat is indistinguishable from a promise once it's out there; he
  * wants the preview/download itself available earlier regardless). The
  * publish-only gate that remains is `RosterPublishNotify` just below this
- * component in ManagerRoster.tsx -- the push announcement to every guard's
+ * component in WeekRosterTab.tsx -- the push announcement to every guard's
  * phone is a materially different action than a manager previewing or saving
  * a picture for themselves, and stays published-only.
  *

@@ -12,7 +12,6 @@ import {
   useResetGuardPin,
   useSetEmployeeRole,
   useSetGuardSilenced,
-  useUpdateDefaultKamut,
   useUpdateEmployeePhone,
 } from '@/hooks/useTeam';
 import { useViewMode } from '@/contexts/ViewModeContext';
@@ -20,8 +19,7 @@ import { visibleToViewMode } from '@/lib/viewMode';
 
 /**
  * Manager control over who is on the team, as opposed to the weekly
- * workflow's "what are they working" (ManagerDashboard/ManagerSummary/
- * ManagerRoster). Four operations; only ADD touches claim-code, the one
+ * workflow's "what are they working" (ManagerDashboard/ManagerWeek). Four operations; only ADD touches claim-code, the one
  * publicly-reachable unauthenticated write path in the system, and only by
  * creating the invitation row it reads:
  *
@@ -40,9 +38,9 @@ import { visibleToViewMode } from '@/lib/viewMode';
  *                21). There is no undo -- the manager asked for this over the
  *                earlier deactivate-only version, so the confirm step below
  *                says exactly what it removes rather than softening it.
- *   DEFAULT כמות the steady state a new week is seeded from (migration 19),
- *                NOT the per-week override the Stepper on TeamTable already
- *                edits -- that one still works exactly as before.
+ *
+ * כמות is not edited here: the add form sets a new employee's starting value,
+ * and from then on it is changed on the weekly page (KamutControl).
  *   ROLE         promotes a guard to manager, or demotes a manager back to
  *                guard (set_employee_role, migration 71). Not gated to
  *                "not yourself" -- a handover needs self-demotion to work.
@@ -65,7 +63,7 @@ export function TeamManagement() {
   const pending = visibleRows.filter((r) => !r.is_claimed);
 
   return (
-    <AppShell title="ניהול צוות" subtitle="הוספה, מחיקה ועדכון ברירות מחדל">
+    <AppShell title="ניהול צוות" subtitle="הוספה, מחיקה ופרטי עובדים">
       <div className="space-y-4">
         <ButtonLink to="/manage" variant="ghost" size="sm">
           → חזרה לניהול
@@ -280,7 +278,6 @@ function TeamSection({
 
 function EmployeeRow({ row }: { row: RosterCodeStatus }) {
   const { profile, refreshProfile } = useAuth();
-  const updateDefault = useUpdateDefaultKamut();
   const deleteEmployee = useDeleteEmployee();
   const resetPin = useResetGuardPin();
   const updatePhone = useUpdateEmployeePhone();
@@ -294,7 +291,6 @@ function EmployeeRow({ row }: { row: RosterCodeStatus }) {
   const [phoneDraft, setPhoneDraft] = useState('');
   const [confirmingDemote, setConfirmingDemote] = useState(false);
 
-  const saving = updateDefault.isPending || deleteEmployee.isPending;
   const isSelf = row.profile_id !== null && row.profile_id === profile?.id;
   // Empty is a valid draft too -- submitting it clears a previously-saved
   // number, same optional-everywhere rule as AddEmployeeCard.
@@ -347,22 +343,6 @@ function EmployeeRow({ row }: { row: RosterCodeStatus }) {
           </p>
         </div>
 
-        <div className="shrink-0 text-center">
-          <p className="mb-1 text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500">
-            ברירת מחדל
-          </p>
-          <Stepper
-            value={row.default_kamut}
-            disabled={saving}
-            onChange={(v) =>
-              updateDefault.mutate({
-                employeeCode: row.employee_code,
-                profileId: row.profile_id,
-                value: v,
-              })
-            }
-          />
-        </div>
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -555,15 +535,13 @@ function EmployeeRow({ row }: { row: RosterCodeStatus }) {
         </div>
       )}
 
-      {(updateDefault.isError ||
-        deleteEmployee.isError ||
+      {(deleteEmployee.isError ||
         resetPin.isError ||
         updatePhone.isError ||
         setRole.isError ||
         setSilenced.isError) && (
         <p className="mt-2 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs text-rose-800 dark:bg-rose-950/50 dark:text-rose-400">
           {[
-            updateDefault.error,
             deleteEmployee.error,
             resetPin.error,
             updatePhone.error,

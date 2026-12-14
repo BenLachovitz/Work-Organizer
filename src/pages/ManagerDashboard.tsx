@@ -26,12 +26,9 @@ import { visibleToViewMode } from '@/lib/viewMode';
 /**
  * The manager's landing page: which week, is it open, and who hasn't
  * submitted yet -- the things worth seeing on every visit without a click.
- * Everything else that used to live here (team availability, the כמות table,
- * generating/reviewing/publishing a roster, team CRUD, guard-preference
- * detail, standing scheduler defaults) now lives on its own page, reached
- * from the nav list below -- each carries the currently selected week over
- * via ?week= where it's relevant, so switching pages doesn't mean re-picking
- * the week.
+ * The rest is reached from the nav list below: the week's team and roster
+ * (ManagerWeek, which carries the selected week over via ?week=), team CRUD
+ * and standing scheduler defaults.
  */
 export function ManagerDashboard() {
   const { data: weeks, live, archive, nextStart, isLoading: weeksLoading } = useSplitWeeks();
@@ -218,19 +215,9 @@ export function ManagerDashboard() {
         <Card className="p-0">
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
             <NavRow
-              to={`/manage/summary?week=${selected}`}
-              title="סיכום שבועי"
-              description="זמינות הצוות והכמות השבועית"
-            />
-            <NavRow
-              to={`/manage/roster?week=${selected}`}
-              title="יצירת סידור"
-              description="יצירה, עריכה ופרסום"
-            />
-            <NavRow
-              to={`/manage/preferences?week=${selected}`}
-              title="העדפות הצוות"
-              description="צפייה ועריכה לפי יום ומשמרת"
+              to={`/manage/week?week=${selected}`}
+              title="צוות וסידור"
+              description="זמינות, כמות, העדפות, יצירה ופרסום"
             />
             <NavRow
               to="/manage/team"
