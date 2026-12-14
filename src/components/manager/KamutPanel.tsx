@@ -1,4 +1,5 @@
 import { KamutControl } from '@/components/manager/KamutControl';
+import { NoGuaranteeToggle } from '@/components/manager/NoGuaranteeToggle';
 import { Alert, Button, Modal } from '@/components/ui';
 import type { GuardRow } from '@/hooks/useManager';
 import type { DateKey } from '@/lib/dates';
@@ -62,6 +63,7 @@ export function KamutPanel({
                   בפועל: {row.effectiveKamut}
                 </p>
               )}
+              <NoGuaranteeToggle guardId={row.guard.id} value={row.noGuarantee} />
             </div>
             <KamutControl weekStart={weekStart} guard={row.guard} value={row.configuredKamut} />
           </div>

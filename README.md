@@ -134,7 +134,7 @@ The UI is Hebrew and right-to-left. All guard names shown are demo accounts.
 ```
 src/                 React app (pages, components, hooks, lib/ = shared rules + referee + mock engine)
 solver/              FastAPI + CP-SAT service and its Python referee and tests
-supabase/migrations  75 ordered SQL migrations: schema, functions, RLS
+supabase/migrations  76 ordered SQL migrations: schema, functions, RLS
 supabase/functions   Edge Functions: claim-code, generate-schedule, send-notifications, webauthn, reset-pin
 supabase/tests       Cloud and local test suites
 ```

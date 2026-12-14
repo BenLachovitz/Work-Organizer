@@ -31,7 +31,7 @@ register(
   import.meta.url,
 );
 
-const { isShiftActiveAt, nominalHours } = await import('./shifts.ts');
+const { isShiftActiveAt, nominalHours, solverTargets } = await import('./shifts.ts');
 const { addDays, israelDateTime } = await import('./dates.ts');
 
 // An arbitrary Sunday -- every other date below is derived from it with
@@ -225,6 +225,28 @@ checkHours(
     nominalHours('night12', self, [self], 11),
     NIGHT12_FULL,
   );
+}
+
+// 17. solverTargets: the mark removes the floor and keeps the reward up to the
+//     guard's number; unmarked guards are unchanged.
+{
+  const same = (label, got, want) => {
+    const ok = JSON.stringify(got) === JSON.stringify(want);
+    if (!ok) failures++;
+    console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${label}${ok ? '' : ` -- got ${JSON.stringify(got)}`}`);
+  };
+  same('unmarked guard keeps their floor', solverTargets(3, 5, null, false), {
+    effective_kamut: 3,
+    stretch_target: 3,
+  });
+  same('marked guard has no floor', solverTargets(3, 5, null, true), {
+    effective_kamut: 0,
+    stretch_target: 3,
+  });
+  same('marked guard is still limited by days and request', solverTargets(4, 5, 2, true), {
+    effective_kamut: 0,
+    stretch_target: 2,
+  });
 }
 
 if (failures > 0) {

@@ -381,6 +381,22 @@ def main() -> int:
             else:
                 bad("unoverridden weekend default", f"day 0 got {s1_count(0)} morning assignments, expected 2")
 
+        if name.startswith("18-"):
+            # "No minimum guarantee": floor 0, stretch up to the guard's number.
+            count = lambda gid: sum(1 for a in out.assignments if a.guard_id == gid)
+            if (count("trusted_a"), count("trusted_b"), count("trusted_c")) == (2, 2, 1):
+                ok("unmarked guards get their minimum first, even against a marked guard")
+            else:
+                bad("minimums", "an unmarked guard fell short")
+            if any(a.guard_id == "marked" and a.day == 3 for a in out.assignments) and count("marked") == 1:
+                ok("a leftover shift goes to the marked guard before a guard already at their number")
+            else:
+                bad("leftovers", f"marked={count('marked')} spare={count('spare')}")
+            if all(u.guard_id != "marked" for u in report.unmet_kamut):
+                ok("a marked guard below their number is not reported as under minimum")
+            else:
+                bad("report", "marked guard listed in unmet_kamut")
+
         print()
 
     # CP-SAT is optimal; the greedy mock is not. Recording the scores lets

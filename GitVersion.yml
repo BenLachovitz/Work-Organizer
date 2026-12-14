@@ -10,12 +10,11 @@
 #
 # next-version is the seed GitVersion computes from when no higher version
 # can be derived from tags/branch history -- bumped with each shipped
-# version (see docs/BACKLOG.md's Versioning section). Currently 2.32.0:
-# the weekly summary, team preferences and roster pages merged into one
-# /manage/week page with two tabs and a quick כמות panel; כמות is no
-# longer edited on team management. 2.32.1: the roster tab opens by
-# default. No database change.
-next-version: 2.32.1
+# version (see docs/BACKLOG.md's Versioning section). Currently 2.33.0:
+# a manager-only per-guard mark, "no minimum guarantee": falling short of
+# that guard's כמות costs nothing, so others are filled first. New table
+# guard_flags (migration 76); no solver change.
+next-version: 2.33.0
 mode: Mainline
 branches:
   main:

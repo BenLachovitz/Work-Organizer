@@ -84,6 +84,13 @@ export interface WeeklyGuardTarget {
   effective_kamut: number | null;
 }
 
+/** Manager-only per-guard settings (migration 76). Deliberately not columns on
+ *  profiles, which every signed-in guard can read. */
+export interface GuardFlag {
+  guard_id: string;
+  no_minimum_guarantee: boolean;
+}
+
 export interface CoverageReport {
   floor_breaches: { day: number; segment: string; required: number; assigned: number }[];
   target_gaps: { day: number; segment: string; target: number; assigned: number }[];

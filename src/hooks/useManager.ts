@@ -175,6 +175,8 @@ export interface ManagerWeekData {
   /** Guards chosen to cover this week's Yom Kippur block (migration 55), if
    *  any -- see src/lib/holidays.ts and useGenerateSchedule.ts. */
   kippurGuardIds: string[];
+  /** Guards marked "ללא התחייבות לכמות" (guard_flags, migration 76). */
+  noGuaranteeIds: string[];
 }
 
 /** Everything the dashboard needs for one week. Manager RLS returns all rows. */
@@ -184,15 +186,16 @@ export function useManagerWeek(weekStart: DateKey) {
     enabled: Boolean(weekStart),
     queryFn: async (): Promise<ManagerWeekData> => {
       const db = requireSupabase();
-      const [guards, submissions, preferences, targets, kippurGuards] = await Promise.all([
+      const [guards, submissions, preferences, targets, kippurGuards, flags] = await Promise.all([
         db.from('profiles').select('*').eq('is_active', true).order('display_name'),
         db.from('weekly_submissions').select('*').eq('week_start', weekStart),
         db.from('weekly_wish_preferences').select('*').eq('week_start', weekStart),
         db.from('weekly_guard_targets').select('*').eq('week_start', weekStart),
         db.from('weekly_kippur_guards').select('guard_id').eq('week_start', weekStart),
+        db.from('guard_flags').select('guard_id').eq('no_minimum_guarantee', true),
       ]);
 
-      for (const r of [guards, submissions, preferences, targets, kippurGuards]) {
+      for (const r of [guards, submissions, preferences, targets, kippurGuards, flags]) {
         if (r.error) throw new Error(r.error.message);
       }
 
@@ -202,6 +205,7 @@ export function useManagerWeek(weekStart: DateKey) {
         preferences: (preferences.data as WishPreference[]) ?? [],
         targets: (targets.data as WeeklyGuardTarget[]) ?? [],
         kippurGuardIds: ((kippurGuards.data as { guard_id: string }[]) ?? []).map((r) => r.guard_id),
+        noGuaranteeIds: ((flags.data as { guard_id: string }[]) ?? []).map((r) => r.guard_id),
       };
     },
   });
@@ -477,6 +481,27 @@ export function useMakeKamutPermanent() {
   });
 }
 
+/**
+ * Marks or unmarks a guard as "ללא התחייבות לכמות": permanent, not per week.
+ * Shares the כמות mutation key, so "generate" waits for it the same way.
+ */
+export function useSetNoGuarantee() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: KAMUT_MUTATION_KEY,
+    mutationFn: async (input: { guardId: string; value: boolean }) => {
+      const { error } = await requireSupabase()
+        .from('guard_flags')
+        .upsert(
+          { guard_id: input.guardId, no_minimum_guarantee: input.value },
+          { onConflict: 'guard_id' },
+        );
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['managerWeek'] }),
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Derived views
 // ---------------------------------------------------------------------------
@@ -503,6 +528,8 @@ export interface GuardRow {
   /** Guard-stated preferred shift count for the week, null = no explicit
    *  request. See effectiveKamut()/stretchTarget() in src/lib/shifts.ts. */
   requestedShifts: number | null;
+  /** Falling short of the target costs nothing for this guard. */
+  noGuarantee: boolean;
 }
 
 export function buildGuardRows(data: ManagerWeekData): GuardRow[] {
@@ -539,6 +566,7 @@ export function buildGuardRows(data: ManagerWeekData): GuardRow[] {
       lowered: effective < configured,
       notes: sub?.notes ?? null,
       requestedShifts: requested,
+      noGuarantee: data.noGuaranteeIds.includes(guard.id),
     };
   });
 }

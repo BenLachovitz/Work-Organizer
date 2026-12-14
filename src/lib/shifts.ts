@@ -800,6 +800,31 @@ export function stretchTarget(
 }
 
 /**
+ * The two numbers the solver sees for a guard's כמות.
+ *
+ * With `noMinimum` (the manager's "ללא התחייבות לכמות" mark) nothing is
+ * penalised for falling short: the floor becomes 0 and the whole number turns
+ * into the small stretch bonus. Unmarked guards' minimums (WEIGHTS.kamut) are
+ * therefore filled first, and leftovers go to marked guards up to their number
+ * before anyone else goes above theirs. Availability, rest and the shift
+ * ceiling are unaffected.
+ */
+export function solverTargets(
+  configuredKamut: number,
+  distinctAvailableDays: number,
+  requestedShifts: number | null | undefined,
+  noMinimum: boolean,
+): { effective_kamut: number; stretch_target: number } {
+  const stretch = stretchTarget(configuredKamut, distinctAvailableDays, requestedShifts);
+  return {
+    effective_kamut: noMinimum
+      ? 0
+      : effectiveKamut(configuredKamut, distinctAvailableDays, requestedShifts),
+    stretch_target: stretch,
+  };
+}
+
+/**
  * The best shift count actually achievable from a set of marked slots alone,
  * respecting the same >=8h rest rule the solver enforces (H5) -- marking
  * Sunday night and Monday morning has NOT bought two shifts, since the two

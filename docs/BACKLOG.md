@@ -1,7 +1,7 @@
 # START HERE — project status
 
 Short orientation sheet. Full technical detail is in
-**[dynamic-guard-scheduler-spec.md](dynamic-guard-scheduler-spec.md) v2.32.1** — §14 there is the
+**[dynamic-guard-scheduler-spec.md](dynamic-guard-scheduler-spec.md) v2.33.0** — §14 there is the
 build status and roadmap, §1.17–§1.35 is the changelog for everything since v2.15, §15 is the
 personal work log + estimated gross salary feature. This file
 deliberately doesn't re-tell what's already shipped and documented there — it's what's still worth
@@ -1161,6 +1161,13 @@ v2.32.0, spec §1.37. Summary, preferences and roster pages merged into `/manage
 v2.32.1 made the סידור tab first and default. No migration. Checked against an in-memory fake of the database in the browser; a logged-in run
 (change כמות, generate, make permanent, publish) is still to do.
 
+## Step AO (14 December 2026) — "no minimum guarantee" per guard
+
+v2.33.0, spec §1.38. **ללא התחייבות לכמות** toggle per guard; new manager-only table `guard_flags`
+(migration 76, applied). No solver change. Fixture 18 passes on both engines; browser-checked against
+a fake database. Still to do: mark a guard and generate a real week. Also fixed: `npm run
+test:fixtures` had been failing to load since 31 October (an extensionless import).
+
 ## What is left
 
 Nothing blocking. Spec §13 has the full open-items list — everything there is either decided or a
@@ -1305,8 +1312,8 @@ rejected the push — often a stale subscription that's already been pruned by t
 - 70 migrations applied, tracked in a `schema_migrations` ledger — 58–65 belong to the work-log-
   salary feature (Step AH above), 66 re-adds `phone_number` for Step AJ's tap-to-call/WhatsApp icons,
   67 adds Step AK's sticky-default tables/RPC, 68–69 are the same-day WHERE-clause fix (v2.30.1),
-  70 adds Step AL's `work_log_entries.deleted_at` soft-delete column (v2.30.2). Files now go up to 75: 71–74 are the
-  manager handover and 75 the roster read policy
+  70 adds Step AL's `work_log_entries.deleted_at` soft-delete column (v2.30.2). Files now go up to 76: 71–74 are the
+  manager handover, 75 the roster read policy and 76 `guard_flags`
 
 ### Current database contents (24 October 2026)
 
@@ -1329,8 +1336,8 @@ ships each version. There's no CI pipeline running the actual GitVersion.Tool CL
 manual-but-disciplined convention, not an automated one: **before the commit that ships a version,
 bump `next-version` in `GitVersion.yml` and `version` in `package.json` together, then tag the
 commit** — that trio is what actually enables rollback (`git checkout vX.Y.Z` reproduces exactly the
-state that version describes), matching the spec's own version history. Currently at **2.32.1**
-(one weekly manager page, Step AN above), tagged `v2.32.1`.
+state that version describes), matching the spec's own version history. Currently at **2.33.0**
+("no minimum guarantee" per guard, Step AO above), tagged `v2.33.0`.
 
 ## Commands
 

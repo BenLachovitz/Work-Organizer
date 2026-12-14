@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { KamutControl } from '@/components/manager/KamutControl';
+import { NoGuaranteeToggle } from '@/components/manager/NoGuaranteeToggle';
 import { Badge, Button } from '@/components/ui';
 import type { GuardRow } from '@/hooks/useManager';
 import type { DateKey } from '@/lib/dates';
@@ -14,7 +15,8 @@ const STATE_BADGE = {
  *  header; this stays the single source of truth for the two numbers in it). */
 export function summarizeTeam(rows: GuardRow[]): string {
   const submitted = rows.filter((r) => r.state !== 'none').length;
-  const totalKamut = rows.reduce((sum, r) => sum + r.effectiveKamut, 0);
+  // Only what the scheduler will actually try to fill.
+  const totalKamut = rows.reduce((sum, r) => sum + (r.noGuarantee ? 0 : r.effectiveKamut), 0);
   return `${submitted} מתוך ${rows.length} הגישו · סך היעדים ${totalKamut}`;
 }
 
@@ -97,6 +99,7 @@ export function TeamTable({
                     {row.notes}
                   </p>
                 )}
+                <NoGuaranteeToggle guardId={row.guard.id} value={row.noGuarantee} />
               </div>
 
               <KamutControl weekStart={weekStart} guard={row.guard} value={row.configuredKamut} />

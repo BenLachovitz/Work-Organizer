@@ -17,7 +17,9 @@ import { register } from 'node:module';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
 
-// Resolve the '@/...' alias that the app source uses.
+// Resolve the '@/...' alias that the app source uses, and the extensionless
+// relative imports Vite allows (shifts.ts imports './dates'). No comments inside
+// the loader: a data: URL drops newlines.
 register(
   `data:text/javascript,
    const SRC = ${JSON.stringify(join(ROOT, 'src').replace(/\\\\/g, '/'))};
@@ -26,6 +28,9 @@ register(
        let p = 'file:///' + SRC + '/' + spec.slice(2);
        if (!p.endsWith('.ts') && !p.endsWith('.js')) p += '.ts';
        return next(p, ctx);
+     }
+     if (spec.startsWith('./') && ctx.parentURL?.endsWith('.ts') && !spec.endsWith('.ts')) {
+       return next(spec + '.ts', ctx);
      }
      return next(spec, ctx);
    }`,
@@ -308,6 +313,23 @@ for (const file of files) {
     flexible === 'morning'
       ? ok('morning_priority bonus wins an otherwise perfect S1-vs-S4 coverage tie')
       : bad('morning-priority tie-break', `flexible assigned ${JSON.stringify(flexible)}, expected 'morning'`);
+  }
+
+  if (file.startsWith('18-')) {
+    // "ללא התחייבות לכמות" (solverTargets(..., noMinimum)): floor 0, stretch
+    // up to the guard's number.
+    const count = (id) => output.assignments.filter((a) => a.guard_id === id).length;
+    count('trusted_a') === 2 && count('trusted_b') === 2 && count('trusted_c') === 1
+      ? ok('unmarked guards get their minimum first, even against a marked guard')
+      : bad('minimums', `a=${count('trusted_a')} b=${count('trusted_b')} c=${count('trusted_c')}`);
+    // Day 3 has two morning slots: trusted_c, then one leftover that both
+    // `marked` and `spare` could take.
+    count('marked') === 1 && output.assignments.some((a) => a.guard_id === 'marked' && a.day === 3)
+      ? ok('a leftover shift goes to the marked guard before a guard already at their number')
+      : bad('leftovers', `marked=${count('marked')} spare=${count('spare')}`);
+    verdict.report.unmet_kamut.every((u) => u.guard_id !== 'marked')
+      ? ok('a marked guard below their number is not reported as under minimum')
+      : bad('report', 'marked guard listed in unmet_kamut');
   }
 
   if (file.startsWith('17-')) {

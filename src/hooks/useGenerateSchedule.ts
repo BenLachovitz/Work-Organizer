@@ -5,8 +5,7 @@ import { dayIndexInWeek, type DateKey } from '@/lib/dates';
 import { getYomKippurWeekInfo } from '@/lib/holidays';
 import {
   WEIGHTS,
-  effectiveKamut,
-  stretchTarget,
+  solverTargets,
   guardShiftCeiling,
   segmentTargets,
   toSolverCarryIn,
@@ -25,7 +24,7 @@ import {
   type SolverInput,
 } from '@/lib/solverContract';
 import type { ManagerWeekData } from '@/hooks/useManager';
-import { managerKeys } from '@/hooks/useManager';
+import { buildGuardRows, managerKeys } from '@/hooks/useManager';
 import { weekKeys } from '@/hooks/useWeeks';
 import type { CoverageReport, ScheduleAssignment, ScheduleRun } from '@/types/database';
 
@@ -85,8 +84,12 @@ export function buildSolverInput(
     return {
       id: guard.id,
       display_name: guard.display_name,
-      effective_kamut: effectiveKamut(configured, availableDays, requested),
-      stretch_target: stretchTarget(configured, availableDays, requested),
+      ...solverTargets(
+        configured,
+        availableDays,
+        requested,
+        data.noGuaranteeIds.includes(guard.id),
+      ),
       max_shifts: guardShiftCeiling(configured, availableDays, requested),
       availability,
       preferred,
@@ -437,21 +440,20 @@ export function useGenerateSchedule() {
       // target, never the manager's original figure. So it is recorded here,
       // where both numbers are in hand, and stored alongside the referee's
       // findings rather than mixed into them.
+      // Read from buildGuardRows, not from the solver input: a guard marked
+      // "no minimum" is sent to the solver with a floor of 0, and neither the
+      // stored target nor the report (which guards can read once published)
+      // may show that.
+      const guardRows = new Map(buildGuardRows(data).map((r) => [r.guard.id, r]));
       const kamutOverrides = input.guards
-        .map((g) => {
-          const configured =
-            data.targets.find((t) => t.guard_id === g.id)?.configured_kamut ?? 0;
-          const availableDays = new Set(
-            data.preferences.filter((p) => p.guard_id === g.id).map((p) => p.target_date),
-          ).size;
-          return {
-            guard_id: g.id,
-            configured,
-            available_days: availableDays,
-            effective: g.effective_kamut,
-          };
-        })
-        .filter((o) => o.effective < o.configured);
+        .map((g) => guardRows.get(g.id)!)
+        .filter((r) => !r.noGuarantee && r.lowered)
+        .map((r) => ({
+          guard_id: r.guard.id,
+          configured: r.configuredKamut,
+          available_days: r.availableDays,
+          effective: r.effectiveKamut,
+        }));
 
       const storedReport: CoverageReport = { ...verdict.report, kamut_overrides: kamutOverrides };
 
@@ -463,9 +465,8 @@ export function useGenerateSchedule() {
             {
               week_start: weekStart,
               guard_id: g.id,
-              configured_kamut:
-                data.targets.find((t) => t.guard_id === g.id)?.configured_kamut ?? 0,
-              effective_kamut: g.effective_kamut,
+              configured_kamut: guardRows.get(g.id)!.configuredKamut,
+              effective_kamut: guardRows.get(g.id)!.effectiveKamut,
             },
             { onConflict: 'week_start,guard_id' },
           );

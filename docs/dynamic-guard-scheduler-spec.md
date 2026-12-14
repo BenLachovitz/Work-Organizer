@@ -1,6 +1,6 @@
 # TECHNICAL SPECIFICATION & ARCHITECTURE BLUEPRINT: AUTOMATED SECURITY GUARD SCHEDULER
 
-**Version:** 2.32.1 (build steps A–Y complete plus the double-shift display setting, the
+**Version:** 2.33.0 (build steps A–Y complete plus the double-shift display setting, the
 draft-preview export change, manager PIN-reset, a stale-past-week guard-view fix, two roster-
 editor polish items — an optionally coverage-occupying placeholder and split afternoon-
 segment shifts — the Yom Kippur special-coverage feature, the personal work log +
@@ -477,6 +477,23 @@ per-employee default control on team management is removed (the add-employee for
 in this document to the three old pages describe the behaviour now in the two tabs. No schema change.
 
 **v2.32.1:** the סידור tab is first and opens by default.
+
+### 1.38 Changes in Version 2.33.0 — "no minimum guarantee" per guard (14 December 2026)
+
+For guards the team should not be stretched to satisfy (for example unarmed guards kept on by the
+security officer, or guards the officer prefers not to rely on). The manager toggles **ללא התחייבות
+לכמות** on the guard's row on the צוות tab or in the כמות panel. It is permanent until switched off.
+
+- **Effect.** A marked guard is sent to the solver with `effective_kamut = 0` and `stretch_target` set
+  to their normal reward target (`solverTargets()`, src/lib/shifts.ts). Falling short costs nothing;
+  unmarked guards' minimums (weight 100) are filled first; marked guards still fill shifts that would
+  otherwise be empty and take leftovers (weight 1) up to their number, before anyone else goes above
+  theirs. A guard who asked for extra shifts competes equally with them. Availability, rest and the
+  shift ceiling are unchanged. No solver change in either engine.
+- **Privacy.** Stored in `guard_flags` (migration 76), manager-only under RLS, not on `profiles`,
+  which every signed-in guard can read. The stored `effective_kamut` and `kamut_overrides` keep the
+  real numbers, so a published report does not reveal the mark. A marked guard below their number is
+  not listed as under minimum.
 
 ## 2. OPERATIONAL SCHEDULING RULES
 
@@ -3477,4 +3494,4 @@ writing to it.
 
 ---
 
-_Specification v2.32.1 — revised 14 December 2026._
+_Specification v2.33.0 — revised 14 December 2026._
