@@ -741,6 +741,31 @@ async function run() {
     3,
   );
 
+  console.log('\n\x1b[1mNotification week (migration 77)\x1b[0m');
+  // A week reopened by hand stays status='open' after its deadline passes. It
+  // once sorted first and silenced every scheduled reminder for seven weeks.
+  // Own transaction, rolled back, with dates relative to NOW().
+  await db.query('BEGIN');
+  try {
+    await db.query(`UPDATE roster_weeks SET status = 'locked' WHERE status = 'open'`);
+    await db.query(`
+      INSERT INTO roster_weeks (week_start, submission_deadline, status)
+      VALUES ('2020-01-05', NOW() - INTERVAL '1 day', 'open'),
+             ('2099-01-04', NOW() + INTERVAL '1 day', 'open')`);
+    const { rows } = await db.query('SELECT week_start::text FROM notification_week()');
+    if (rows.length === 1 && rows[0].week_start === '2099-01-04') {
+      ok('an expired week left open is ignored');
+    } else {
+      bad('an expired week left open is ignored', JSON.stringify(rows));
+    }
+    await db.query(`UPDATE roster_weeks SET submission_deadline = NOW() WHERE week_start = '2099-01-04'`);
+    const none = await db.query('SELECT * FROM notification_week()');
+    if (none.rows.length === 0) ok('no week is returned once every deadline has passed');
+    else bad('no week is returned once every deadline has passed', JSON.stringify(none.rows));
+  } finally {
+    await db.query('ROLLBACK');
+  }
+
   // ---------------------------------------------------------------------
   console.log(
     `\n\x1b[1mResult:\x1b[0m \x1b[32m${passed} passed\x1b[0m, ` +

@@ -344,23 +344,18 @@ Deno.serve(async (req: Request) => {
   // The three cron-driven types (unchanged from before migration 43).
   // ==========================================================================
 
-  // Find the target week. Deliberately NOT .maybeSingle(): "exactly one open
-  // week" is a design intent, not a DB-enforced invariant -- a manager's
-  // manual status override can leave two weeks open at once. Ordering by
-  // week_start and taking the first picks the soonest-closing one instead of
-  // erroring.
-  const { data: openWeeks } = await admin
-    .from('roster_weeks')
-    .select('week_start, submission_deadline')
-    .eq('status', 'open')
-    .order('week_start', { ascending: true })
-    .limit(1);
+  // Find the target week: the same notification_week() the cron tick uses
+  // (migration 77) -- open AND deadline still ahead. A week a manager reopened
+  // by hand keeps status='open' after its deadline passes, and must not be
+  // picked here.
+  const { data: openWeeks, error: weekError } = await admin.rpc('notification_week');
+  if (weekError) return json({ error: 'could not resolve the open week' }, 500);
 
   const openWeek = openWeeks?.[0];
   if (!openWeek) {
     await admin.from('notification_log').insert({
       notification_type: type, week_start: null, guard_id: null,
-      status: 'skipped_no_open_week', detail: 'no roster_weeks row with status=open',
+      status: 'skipped_no_open_week', detail: 'no open roster_weeks row with a future deadline',
     });
     return json({ ok: true, sent: 0, skipped: 'no_open_week' });
   }

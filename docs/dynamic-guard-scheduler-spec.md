@@ -1,6 +1,6 @@
 # TECHNICAL SPECIFICATION & ARCHITECTURE BLUEPRINT: AUTOMATED SECURITY GUARD SCHEDULER
 
-**Version:** 2.33.0 (build steps A–Y complete plus the double-shift display setting, the
+**Version:** 2.33.1 (build steps A–Y complete plus the double-shift display setting, the
 draft-preview export change, manager PIN-reset, a stale-past-week guard-view fix, two roster-
 editor polish items — an optionally coverage-occupying placeholder and split afternoon-
 segment shifts — the Yom Kippur special-coverage feature, the personal work log +
@@ -494,6 +494,19 @@ security officer, or guards the officer prefers not to rely on). The manager tog
   which every signed-in guard can read. The stored `effective_kamut` and `kamut_overrides` keep the
   real numbers, so a published report does not reveal the mark. A marked guard below their number is
   not listed as under minimum.
+
+### 1.39 Changes in Version 2.33.1 — scheduled reminders restored (14 December 2026)
+
+The scheduled submission notifications had stopped: no 24h or 2h reminder after 25 October, and the
+Sunday broadcast reaching only a guard who had not had one before. Cron, `pg_net` and the function
+were all healthy. Week 2026-10-18 had been reopened by hand on 24 October; a reopened week carries
+`status_overridden_at`, so `ensure_roster_weeks()` never locks it again. `notification_tick()` and
+`send-notifications` both took the earliest `status = 'open'` week, so from its deadline on they
+took that one: reminders were timed against a deadline in the past (never due), and each broadcast
+was claimed against `(broadcast, 2026-10-18, guard)`, which `claim_notification_send()` allows once.
+
+Migration 77 adds `notification_week()` — the earliest week that is `open` **and** whose deadline is
+still ahead, the meaning `is_week_open()` and the app already use — and both callers now use it.
 
 ## 2. OPERATIONAL SCHEDULING RULES
 
@@ -2615,10 +2628,11 @@ defined but unscheduled, and every migration after it still applies and is still
 **`send-notifications`** (`supabase/functions/send-notifications/index.ts`): deployed
 `--no-verify-jwt` — no browser ever calls this, only `pg_net` — authorized instead by an
 `x-cron-secret` header compared against the `CRON_SHARED_SECRET` Edge Function secret. Finds the
-target week with `ORDER BY week_start ASC LIMIT 1`, deliberately not `.maybeSingle()`: "exactly one
-open week" is a design intent (§2.4a), not a DB-enforced invariant — a manager's manual status
-override can leave two weeks open at once, and the earlier query shape would have thrown rather than
-picking the soonest-closing one (also caught in review, also asserted explicitly in Gate G). Sends
+target week with `notification_week()` (migration 77, shared with `notification_tick()`): the
+earliest week with `status = 'open'` **and** a deadline still ahead. "Exactly one open week" is a
+design intent (§2.4a), not a DB-enforced invariant — a manager's manual override can leave two weeks
+open at once, and a week reopened by hand stays `open` for good after its deadline passes, which is
+why status alone is not enough (§1.39). Sends
 via `npm:web-push` (confirmed working in Supabase's Deno runtime by a standalone smoke test before
 the real function was written); a 404/410 response means the subscription is dead and is pruned from
 `push_subscriptions` immediately. VAPID key pair generated once via `web-push generate-vapid-keys`;
@@ -3494,4 +3508,4 @@ writing to it.
 
 ---
 
-_Specification v2.33.0 — revised 14 December 2026._
+_Specification v2.33.1 — revised 14 December 2026._
