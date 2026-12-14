@@ -1,7 +1,7 @@
 # START HERE — project status
 
 Short orientation sheet. Full technical detail is in
-**[dynamic-guard-scheduler-spec.md](dynamic-guard-scheduler-spec.md) v2.32.0** — §14 there is the
+**[dynamic-guard-scheduler-spec.md](dynamic-guard-scheduler-spec.md) v2.32.1** — §14 there is the
 build status and roadmap, §1.17–§1.35 is the changelog for everything since v2.15, §15 is the
 personal work log + estimated gross salary feature. This file
 deliberately doesn't re-tell what's already shipped and documented there — it's what's still worth
@@ -1147,7 +1147,7 @@ check that a saved order matches between the editor, the weekly view and the ima
 
 v2.32.0, spec §1.37. Summary, preferences and roster pages merged into `/manage/week` (tabs צוות /
 סידור) with a quick כמות panel; כמות removed from team management, with **קבע כקבוע** replacing it.
-No migration. Checked against an in-memory fake of the database in the browser; a logged-in run
+v2.32.1 made the סידור tab first and default. No migration. Checked against an in-memory fake of the database in the browser; a logged-in run
 (change כמות, generate, make permanent, publish) is still to do.
 
 ## What is left
@@ -1317,8 +1317,8 @@ ships each version. There's no CI pipeline running the actual GitVersion.Tool CL
 manual-but-disciplined convention, not an automated one: **before the commit that ships a version,
 bump `next-version` in `GitVersion.yml` and `version` in `package.json` together, then tag the
 commit** — that trio is what actually enables rollback (`git checkout vX.Y.Z` reproduces exactly the
-state that version describes), matching the spec's own version history. Currently at **2.32.0**
-(one weekly manager page, Step AN above), tagged `v2.32.0`.
+state that version describes), matching the spec's own version history. Currently at **2.32.1**
+(one weekly manager page, Step AN above), tagged `v2.32.1`.
 
 ## Commands
 

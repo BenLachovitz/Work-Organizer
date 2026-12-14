@@ -13,8 +13,9 @@
 # version (see docs/BACKLOG.md's Versioning section). Currently 2.32.0:
 # the weekly summary, team preferences and roster pages merged into one
 # /manage/week page with two tabs and a quick כמות panel; כמות is no
-# longer edited on team management. No database change.
-next-version: 2.32.0
+# longer edited on team management. 2.32.1: the roster tab opens by
+# default. No database change.
+next-version: 2.32.1
 mode: Mainline
 branches:
   main:

@@ -19,21 +19,21 @@ import type { DoubleShiftHours, MorningTarget } from '@/lib/shifts';
 import { visibleToViewMode } from '@/lib/viewMode';
 
 const TABS = [
-  { id: 'team', label: 'צוות' },
   { id: 'roster', label: 'סידור' },
+  { id: 'team', label: 'צוות' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
 /**
- * One week's work on one page: the team (availability, כמות, preferences) and
- * the roster (generate, edit, publish), as two tabs. The week and tab live in
+ * One week's work on one page: the roster (generate, edit, publish) -- the tab
+ * that opens by default -- and the team (availability, כמות, preferences). The week and tab live in
  * the query string (?week=&tab=) so a reload or a notification lands there.
  */
 export function ManagerWeek() {
   const { weeks, selected, setSelected, nextStart, isLoading: weeksLoading } =
     useManagerWeekSelection();
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get('tab') === 'roster' ? 'roster' : 'team';
+  const tab: Tab = params.get('tab') === 'team' ? 'team' : 'roster';
   const setParam = (name: string, value: string) =>
     setParams(
       (prev) => {

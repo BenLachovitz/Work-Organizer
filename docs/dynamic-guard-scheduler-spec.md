@@ -1,6 +1,6 @@
 # TECHNICAL SPECIFICATION & ARCHITECTURE BLUEPRINT: AUTOMATED SECURITY GUARD SCHEDULER
 
-**Version:** 2.32.0 (build steps A–Y complete plus the double-shift display setting, the
+**Version:** 2.32.1 (build steps A–Y complete plus the double-shift display setting, the
 draft-preview export change, manager PIN-reset, a stale-past-week guard-view fix, two roster-
 editor polish items — an optionally coverage-occupying placeholder and split afternoon-
 segment shifts — the Yom Kippur special-coverage feature, the personal work log +
@@ -439,6 +439,8 @@ now selected as soon as it is generated.
 `profiles.default_kamut` and any later, already-seeded week that still held the old value. The
 per-employee default control on team management is removed (the add-employee form keeps it). References
 in this document to the three old pages describe the behaviour now in the two tabs. No schema change.
+
+**v2.32.1:** the סידור tab is first and opens by default.
 
 ## 2. OPERATIONAL SCHEDULING RULES
 
@@ -3439,4 +3441,4 @@ writing to it.
 
 ---
 
-_Specification v2.32.0 — revised 14 December 2026._
+_Specification v2.32.1 — revised 14 December 2026._
