@@ -1171,7 +1171,8 @@ reminder types outside their window: the function resolved week 2026-12-20 and s
 
 - **Open:** the first real reminder after the fix is due 14 December, 20:00 Israel time. Check
   `notification_log` for `reminder_24h` rows with status `sent`.
-- The stale 2026-10-18 row was left as is; nothing picks it up now.
+- The stale 2026-10-18 row was set back to `published` (it has a published roster). A week reopened
+  by hand still stays `open` after its deadline; only the notification selection ignores it.
 - A broken schedule makes no error anywhere. `skipped_already_sent` for every guard on a Sunday, or
   no `reminder_*` rows in a week, is the sign.
 
