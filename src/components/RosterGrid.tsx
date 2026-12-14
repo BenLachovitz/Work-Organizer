@@ -3,6 +3,7 @@ import { Card, cn } from '@/components/ui';
 import { widestRosterColumn } from '@/lib/measureColumns';
 import { HEBREW_DAYS_SHORT, formatDayMonth, weekDates, type DateKey } from '@/lib/dates';
 import {
+  PATROL_LABEL,
   SHIFTS,
   doubleShiftSuffix,
   isWeekendDay,
@@ -288,6 +289,13 @@ export function RosterGrid({
             {blocks.map((block) => (
               <tr key={block.key}>
                 <td className="pe-2 align-top">
+                  {/* Sits level with the first chip of every morning cell: same
+                      top offset (mt-1.5 = the cell's padding) and same height. */}
+                  {block.key === 'morning' && (
+                    <div className="mt-1.5 mb-1 py-1 text-right text-xs font-extrabold text-brand-600 dark:text-brand-400">
+                      {PATROL_LABEL}
+                    </div>
+                  )}
                   <div className="text-right text-xs font-bold text-slate-800 dark:text-slate-200">
                     {block.he}
                   </div>

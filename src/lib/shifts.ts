@@ -259,6 +259,11 @@ export interface SegmentDef {
   readonly hours: number;
 }
 
+/** Row heading for the first line of the morning block: whoever is listed
+ *  first in a morning cell is that day's patrol guard. Display only -- the
+ *  solver knows nothing about it. */
+export const PATROL_LABEL = 'סיור';
+
 export const SEGMENT_DEFS: Record<Segment, SegmentDef> = {
   S1: { id: 'S1', he: 'בוקר', label: '06:45-14:45', hours: 8 },
   S2: { id: 'S2', he: 'צהריים מוקדם', label: '14:45-18:45', hours: 4 },

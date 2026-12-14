@@ -1,6 +1,6 @@
 # TECHNICAL SPECIFICATION & ARCHITECTURE BLUEPRINT: AUTOMATED SECURITY GUARD SCHEDULER
 
-**Version:** 2.30.2 (build steps A–Y complete plus the double-shift display setting, the
+**Version:** 2.31.0 (build steps A–Y complete plus the double-shift display setting, the
 draft-preview export change, manager PIN-reset, a stale-past-week guard-view fix, two roster-
 editor polish items — an optionally coverage-occupying placeholder and split afternoon-
 segment shifts — the Yom Kippur special-coverage feature, the personal work log +
@@ -12,7 +12,7 @@ live and in daily use; deployed to production — the self-service forgot-PIN fe
 was fully reverted after a production session-persistence regression, see §14.1 Step AB and §14.3)
 **Roster Context:** Flexible team size, 6–12 registered guards, 9 currently active
 **Target Roster Week:** Sunday 9 August 2026 – Saturday 15 August 2026
-**Document Date:** 4 November 2026
+**Document Date:** 14 December 2026
 
 ---
 
@@ -413,6 +413,18 @@ docs/BACKLOG.md's Step AL.
 `GitVersion.yml` bumped to 2.30.2.
 
 ---
+
+### 1.36 Changes in Version 2.31.0 — patrol heading and morning order (14 December 2026)
+
+The first guard listed in each morning cell is that day's patrol guard. The roster table now says so
+once, as a row heading **סיור** (`PATROL_LABEL` in `src/lib/shifts.ts`) level with that first line, in
+`RosterGrid`, `RosterEditor` and the exported image; the image's morning row is at least two chips tall
+to fit the label. The editor's morning popup has ▲/▼ buttons, and an order change alone enables saving.
+
+No schema change: `save_run_assignments` already rewrites the rows in the order it receives them, and
+the guard view now sorts by date in the browser (a stable sort) instead of in the query. **Known
+limit:** without an order column the database does not formally guarantee that order; add one if names
+are ever seen to switch places.
 
 ## 2. OPERATIONAL SCHEDULING RULES
 
@@ -3413,4 +3425,4 @@ writing to it.
 
 ---
 
-_Specification v2.30.2 — revised 4 November 2026._
+_Specification v2.31.0 — revised 14 December 2026._

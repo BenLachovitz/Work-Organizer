@@ -10,6 +10,7 @@ import {
   type DateKey,
 } from '@/lib/dates';
 import {
+  PATROL_LABEL,
   SHIFTS,
   SHIFT_TYPES,
   classifyRest,
@@ -194,7 +195,9 @@ export function RosterEditor({
   const warnings = verdict.violations.filter((v) => !BLOCKING_RULES.includes(v.rule));
   const dirty =
     draft.length !== assignments.length ||
-    draft.some((d) => {
+    draft.some((d, i) => {
+      // Order alone is a change: the first morning line is the patrol guard.
+      if (assignments[i]?.id !== d.key) return true;
       const orig = assignments.find((a) => a.id === d.key);
       return (
         !orig ||
@@ -210,6 +213,17 @@ export function RosterEditor({
   const update = (key: string, patch: Partial<DraftAssignment>) =>
     setDraft((prev) => prev.map((d) => (d.key === key ? { ...d, ...patch } : d)));
   const remove = (key: string) => setDraft((prev) => prev.filter((d) => d.key !== key));
+  // Trades two rows' places in the draft. Saving sends the draft in order and
+  // the rows are rewritten in that order, which is all the display relies on.
+  const swap = (keyA: string, keyB: string) =>
+    setDraft((prev) => {
+      const next = [...prev];
+      const a = next.findIndex((d) => d.key === keyA);
+      const b = next.findIndex((d) => d.key === keyB);
+      if (a < 0 || b < 0) return prev;
+      [next[a], next[b]] = [next[b]!, next[a]!];
+      return next;
+    });
   const add = (date: DateKey, shift: ShiftType, guard_id: string | null, occupiesSlot = false) =>
     setDraft((prev) => [
       ...prev,
@@ -298,6 +312,13 @@ export function RosterEditor({
             {BLOCKS.map((block) => (
               <tr key={block.key}>
                 <td className="pe-2 align-top">
+                  {/* Sits level with the first chip of every morning cell: same
+                      top offset (mt-1.5 = the cell's padding) and same height. */}
+                  {block.key === 'morning' && (
+                    <div className="mt-1.5 mb-1 py-1 text-right text-xs font-extrabold text-brand-600 dark:text-brand-400">
+                      {PATROL_LABEL}
+                    </div>
+                  )}
                   <div className="text-right text-xs font-bold text-slate-800 dark:text-slate-200">
                     {block.he}
                   </div>
@@ -316,7 +337,10 @@ export function RosterEditor({
                         type="button"
                         onClick={() => setOpenCell({ date, block: block.key })}
                         className={cn(
-                          'min-h-14 w-full space-y-1 rounded-lg p-1.5 text-start ring-1 transition-shadow',
+                          // flex-col + justify-start: a <button> otherwise centres a lone
+                          // chip vertically, knocking it out of line with the
+                          // patrol heading.
+                          'flex min-h-14 w-full flex-col justify-start space-y-1 rounded-lg p-1.5 text-start ring-1 transition-shadow',
                           'hover:ring-2 hover:ring-brand-400',
                           cellTone(date, dayIndex, block.segs),
                         )}
@@ -429,6 +453,7 @@ export function RosterEditor({
           onClose={() => setOpenCell(null)}
           onUpdate={update}
           onRemove={remove}
+          onSwap={swap}
           onAdd={add}
         />
       )}
@@ -515,6 +540,7 @@ function SlotEditor({
   onClose,
   onUpdate,
   onRemove,
+  onSwap,
   onAdd,
 }: {
   weekStart: DateKey;
@@ -526,6 +552,7 @@ function SlotEditor({
   onClose: () => void;
   onUpdate: (key: string, patch: Partial<DraftAssignment>) => void;
   onRemove: (key: string) => void;
+  onSwap: (keyA: string, keyB: string) => void;
   onAdd: (date: DateKey, shift: ShiftType, guardId: string | null, occupiesSlot?: boolean) => void;
 }) {
   const dayIdx = dayIndexInWeek(weekStart, date);
@@ -592,11 +619,39 @@ function SlotEditor({
             </p>
           )}
 
-          {rows.map((r) => (
+          {rows.map((r, i) => (
             <div
               key={r.key}
               className="space-y-2 rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800"
             >
+              {/* Morning only: the first line is the patrol guard. */}
+              {block.key === 'morning' && rows.length > 1 && (
+                <div className="flex items-center gap-2">
+                  <span className="flex-1 text-xs font-bold text-brand-600 dark:text-brand-400">
+                    {i === 0 ? PATROL_LABEL : ''}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={i === 0}
+                    onClick={() => onSwap(r.key, rows[i - 1]!.key)}
+                    className="rounded-lg bg-slate-200 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-300 disabled:opacity-30 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600"
+                    title="הזז למעלה"
+                    aria-label="הזז למעלה"
+                  >
+                    ▲
+                  </button>
+                  <button
+                    type="button"
+                    disabled={i === rows.length - 1}
+                    onClick={() => onSwap(r.key, rows[i + 1]!.key)}
+                    className="rounded-lg bg-slate-200 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-300 disabled:opacity-30 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600"
+                    title="הזז למטה"
+                    aria-label="הזז למטה"
+                  >
+                    ▼
+                  </button>
+                </div>
+              )}
               <div className="flex gap-2">
                 <select
                   value={r.guard_id ?? PLACEHOLDER_OPTION}

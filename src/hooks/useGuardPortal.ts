@@ -272,8 +272,7 @@ export function useVisibleRosters() {
         db
           .from('schedule_assignments')
           .select('*')
-          .in('run_id', list.map((r) => r.id))
-          .order('target_date', { ascending: true }),
+          .in('run_id', list.map((r) => r.id)),
         db.from('profiles').select('*'),
         db
           .from('roster_weeks')
@@ -294,7 +293,12 @@ export function useVisibleRosters() {
       if (overrideRes.error) throw new Error(overrideRes.error.message);
       if (segmentOverrideRes.error) throw new Error(segmentOverrideRes.error.message);
 
-      const assignments = (assignRes.data as ScheduleAssignment[]) ?? [];
+      // Sorted here, not in the query: a database sort on date alone may shuffle
+      // the names within one day, and their order is meaningful (the first
+      // morning line is the patrol guard). This sort is stable.
+      const assignments = ((assignRes.data as ScheduleAssignment[]) ?? []).sort((a, b) =>
+        a.target_date.localeCompare(b.target_date),
+      );
       const targets = (weekRes.data ?? []) as {
         week_start: string;
         morning_target_slots: 2 | 3;

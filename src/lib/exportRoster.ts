@@ -6,6 +6,7 @@ import {
   type DateKey,
 } from '@/lib/dates';
 import {
+  PATROL_LABEL,
   SHIFTS,
   doubleShiftSuffix,
   isWeekendDay,
@@ -74,6 +75,7 @@ const INK = '#0f172a';
 const MUTED = '#64748b';
 const FAINT = '#94a3b8';
 const WEEKEND = '#d97706';
+const PATROL_INK = '#2142e9'; // brand-600, as on screen
 const PAPER = '#ffffff';
 
 /** Cell tints, matching the ring/bg pairs RosterGrid uses on screen. */
@@ -421,8 +423,11 @@ export async function renderRosterImage(input: RosterImageInput): Promise<Blob> 
 
   // Each block row is as tall as its fullest cell across the week; an empty
   // cell still needs room for the "ריק" marker.
-  const rowHeights = BLOCKS.map((_, bi) => {
-    const maxRows = Math.max(1, ...grid.map((blocks) => blocks[bi]!.length));
+  const rowHeights = BLOCKS.map((block, bi) => {
+    // The morning label is three lines (patrol heading, name, hours), so that
+    // row is never shorter than two chips.
+    const minRows = block.key === 'morning' ? 2 : 1;
+    const maxRows = Math.max(minRows, ...grid.map((blocks) => blocks[bi]!.length));
     return maxRows * CHIP_H + (maxRows - 1) * CHIP_GAP + CELL_PAD * 2;
   });
 
@@ -489,12 +494,23 @@ export async function renderRosterImage(input: RosterImageInput): Promise<Blob> 
     // edge the day columns hang off of, on the near side of them.
     ctx.textAlign = 'right';
     const labelRight = width - PAD;
+    let nameY = y + rowH / 2 - 10;
+    let timeY = y + rowH / 2 + 12;
+    if (block.key === 'morning') {
+      // Level with the first chip of every cell in the row.
+      const firstChipY = y + 3 + CELL_PAD + CHIP_H / 2;
+      ctx.font = BLOCK_FONT;
+      ctx.fillStyle = PATROL_INK;
+      ctx.fillText(PATROL_LABEL, labelRight, firstChipY);
+      nameY = firstChipY + 28;
+      timeY = firstChipY + 48;
+    }
     ctx.font = BLOCK_FONT;
     ctx.fillStyle = INK;
-    ctx.fillText(block.he, labelRight, y + rowH / 2 - 10);
+    ctx.fillText(block.he, labelRight, nameY);
     ctx.font = BLOCK_TIME_FONT;
     ctx.fillStyle = FAINT;
-    ctx.fillText(block.label, labelRight, y + rowH / 2 + 12);
+    ctx.fillText(block.label, labelRight, timeY);
 
     dates.forEach((date, di) => {
       const day = onDay(date);

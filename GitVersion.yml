@@ -10,16 +10,11 @@
 #
 # next-version is the seed GitVersion computes from when no higher version
 # can be derived from tags/branch history -- bumped with each shipped
-# version (see docs/BACKLOG.md's Versioning section). Currently 2.30.2: two
-# work-log bug fixes (migration 70) -- deleting a roster-seeded entry had no
-# effect because the lazy roster reseed re-created it on the next load
-# (fixed with a deleted_at soft-delete the reseed now respects), and a
-# day12/night12 shift shortened by the week's "11h display" setting was
-# still seeded at the full 12h nominal window (fixed via a shared
-# nominalHours() helper, with existing 'roster' rows self-correcting on
-# next load). Confirmed against the owner's real Sep 5 2026 data before
-# shipping.
-next-version: 2.30.2
+# version (see docs/BACKLOG.md's Versioning section). Currently 2.31.0: a
+# "patrol" (סיור) row heading level with the first name of every morning
+# cell, on screen and in the exported image, plus up/down buttons in the
+# roster editor to choose who is listed first. No database change.
+next-version: 2.31.0
 mode: Mainline
 branches:
   main:
