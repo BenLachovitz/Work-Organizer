@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import type { AbsenceType, ScheduleAssignment, WorkLogAbsence, WorkLogEntry, WorkLogSource } from '@/types/database';
 import { addDays, israelDateTime, weekStartOf, type DateKey } from '@/lib/dates';
 import { nominalHours, type DoubleShiftHours, type ShiftType } from '@/lib/shifts';
+import { reconcileWeek, type LoggedShift, type RosterShift } from '@/lib/workLogReconcile';
 import { consecutiveSickDayCount, leaveDayValue, sickPayPercent, type RateHistoryEntry } from '@/lib/payroll';
 
 export const workLogKeys = {
@@ -32,50 +33,25 @@ function nominalWindow(
   };
 }
 
-/** The slice of an existing work_log_entries row seedWeekFromRoster needs to
- *  decide whether to insert, correct, or leave an assignment alone. */
-interface SeededEntryInfo {
-  id: string;
-  source_assignment_id: string | null;
-  source: WorkLogSource;
-  scheduled_start: string | null;
-  scheduled_end: string | null;
-  deleted_at: string | null;
-}
-
 /**
- * Ensures every one of this guard's PUBLISHED roster assignments for one
- * week has a matching work_log_entries row, inserting whichever are
- * missing, and corrects any still-untouched 'roster' row whose scheduled
- * window no longer matches what the roster actually implies (the
- * double-shift display-hours setting, e.g. a day12 shortened to 06:45-17:45,
- * can be set/changed after the row was first seeded -- see nominalWindow()).
- * Self-contained -- fetches that week's own existing entries itself rather
- * than trusting a caller to have already fetched exactly the right range, so
- * it behaves identically whether called for a single week (useWorkLogWeek)
- * or for every week touching a wider range (useMonthlySalarySummary, which
- * needs this seeding to run for EVERY week overlapping the viewed month, not
- * just one the guard happened to open in the weekly view).
+ * Brings this guard's work_log_entries for one week in line with that week's
+ * PUBLISHED roster: inserts shifts that have no row yet, re-links rows whose
+ * assignment id changed (any roster edit re-creates every id), corrects the
+ * times of still-untouched 'roster' rows, and removes rows that are
+ * duplicates or whose shift is no longer the guard's -- 'edited' rows
+ * included. 'manual' rows are never touched, and a shift the guard deleted
+ * stays deleted (unless the delete only removed one copy of a duplicate). The decisions themselves live in reconcileWeek()
+ * (src/lib/workLogReconcile.ts); this only fetches and applies.
  *
- * Seeding is plain INSERT, not upsert: work_log_one_per_assignment is a
- * PARTIAL unique index (WHERE source_assignment_id IS NOT NULL), which
- * Postgres can only use as an ON CONFLICT arbiter if the statement restates
- * that same predicate -- supabase-js's upsert() cannot express that. Instead
- * we already have the guard's existing entries in hand, so we only insert
- * the assignments that are genuinely missing one, and swallow a 23505 (two
- * tabs/weeks racing to seed the same row) as "someone else already did
- * this" -- the caller re-fetches whatever range it actually needs
- * afterward regardless, so a dropped insert here is never lost silently.
+ * Self-contained -- fetches that week's own existing entries itself, so it
+ * behaves identically whether called for a single week (useWorkLogWeek) or
+ * for every week touching a month (useMonthlySalarySummary).
  *
- * A guard's 'edited'/'manual' rows -- and any SOFT-DELETED row, regardless of
- * its source -- are never touched here, whether that means inserting a new
- * row for an already-represented assignment or correcting an existing one:
- * a soft-deleted row still occupies work_log_one_per_assignment's unique
- * slot (by design, see migration 70) specifically so this function keeps
- * treating that assignment as "already seeded" and leaves it alone forever,
- * which is what actually makes a guard's delete stick. See the feature plan
- * for why a re-published week's orphaned entries are also left in place
- * rather than deleted.
+ * Order matters: removals first, because a removed row may be holding the
+ * assignment id (work_log_one_per_assignment) that a re-link or insert needs.
+ * Inserts are plain INSERT, not upsert: that index is PARTIAL, which
+ * supabase-js's upsert() cannot name as an ON CONFLICT arbiter. A 23505 means
+ * another tab or week query got there first.
  */
 async function seedWeekFromRoster(
   db: ReturnType<typeof requireSupabase>,
@@ -86,7 +62,7 @@ async function seedWeekFromRoster(
   const [entriesRes, runRes, weekRes] = await Promise.all([
     db
       .from('work_log_entries')
-      .select('id, source_assignment_id, source, scheduled_start, scheduled_end, deleted_at')
+      .select('id, source_assignment_id, source, target_date, shift, scheduled_start, scheduled_end, created_at, deleted_at')
       .eq('guard_id', guardId)
       .gte('target_date', weekStart)
       .lte('target_date', weekEnd),
@@ -110,72 +86,62 @@ async function seedWeekFromRoster(
   const assignRes = await db.from('schedule_assignments').select('*').eq('run_id', runId);
   if (assignRes.error) throw new Error(assignRes.error.message);
   const allAssignments = (assignRes.data as ScheduleAssignment[]) ?? [];
-  const mine = allAssignments.filter((a) => a.guard_id === guardId);
+  // A published run with no assignments at all is not evidence that every
+  // shift was taken away, and reconciling against it would empty the week.
+  if (allAssignments.length === 0) return;
 
-  const bySourceAssignment = new Map<string, SeededEntryInfo>(
-    ((entriesRes.data as SeededEntryInfo[]) ?? [])
-      .filter((e) => e.source_assignment_id)
-      .map((e) => [e.source_assignment_id as string, e]),
-  );
+  const roster: RosterShift[] = allAssignments
+    .filter((a) => a.guard_id === guardId)
+    .map((a) => {
+      const dayAssignments = allAssignments.filter((x) => x.target_date === a.target_date);
+      return {
+        id: a.id,
+        target_date: a.target_date,
+        shift: a.shift,
+        ...nominalWindow(a.target_date, a.shift, a, dayAssignments, doubleShiftHours),
+      };
+    });
 
-  const toInsert: {
-    guard_id: string;
-    target_date: DateKey;
-    shift: ShiftType;
-    source: 'roster';
-    source_assignment_id: string;
-    scheduled_start: string;
-    scheduled_end: string;
-    actual_start: string;
-    actual_end: string;
-  }[] = [];
-  const toCorrect: { id: string; scheduled_start: string; scheduled_end: string }[] = [];
+  const plan = reconcileWeek(roster, (entriesRes.data as LoggedShift[]) ?? []);
 
-  for (const a of mine) {
-    const dayAssignments = allAssignments.filter((x) => x.target_date === a.target_date);
-    const window = nominalWindow(a.target_date, a.shift, a, dayAssignments, doubleShiftHours);
-    const existing = bySourceAssignment.get(a.id);
+  if (plan.remove.length > 0) {
+    const { error } = await db
+      .from('work_log_entries')
+      .delete()
+      .in('id', plan.remove)
+      .eq('guard_id', guardId)
+      .neq('source', 'manual');
+    if (error) throw new Error(error.message);
+  }
 
-    if (!existing) {
-      toInsert.push({
+  for (const u of plan.update) {
+    // A 'roster' row's actual_* always equals its scheduled_*, so correcting
+    // one means correcting the other.
+    const { error } = await db
+      .from('work_log_entries')
+      .update({
+        ...(u.source_assignment_id && { source_assignment_id: u.source_assignment_id }),
+        ...(u.window && { ...u.window, actual_start: u.window.scheduled_start, actual_end: u.window.scheduled_end }),
+      })
+      .eq('id', u.id);
+    if (error && error.code !== '23505') throw new Error(error.message);
+  }
+
+  if (plan.insert.length > 0) {
+    const { error } = await db.from('work_log_entries').insert(
+      plan.insert.map((a) => ({
         guard_id: guardId,
         target_date: a.target_date,
         shift: a.shift,
         source: 'roster',
         source_assignment_id: a.id,
-        scheduled_start: window.scheduled_start,
-        scheduled_end: window.scheduled_end,
-        actual_start: window.scheduled_start,
-        actual_end: window.scheduled_end,
-      });
-    } else if (
-      existing.source === 'roster' &&
-      existing.deleted_at == null &&
-      (existing.scheduled_start !== window.scheduled_start || existing.scheduled_end !== window.scheduled_end)
-    ) {
-      toCorrect.push({ id: existing.id, scheduled_start: window.scheduled_start, scheduled_end: window.scheduled_end });
-    }
-  }
-
-  if (toInsert.length > 0) {
-    const { error: insertError } = await db.from('work_log_entries').insert(toInsert);
-    if (insertError && insertError.code !== '23505') throw new Error(insertError.message);
-  }
-
-  // A still-'roster' row's actual_* always equals its scheduled_* (nothing
-  // has ever diverged them -- that divergence is exactly what 'edited'
-  // means), so correcting one also means correcting the other.
-  for (const c of toCorrect) {
-    const { error: updateError } = await db
-      .from('work_log_entries')
-      .update({
-        scheduled_start: c.scheduled_start,
-        scheduled_end: c.scheduled_end,
-        actual_start: c.scheduled_start,
-        actual_end: c.scheduled_end,
-      })
-      .eq('id', c.id);
-    if (updateError) throw new Error(updateError.message);
+        scheduled_start: a.scheduled_start,
+        scheduled_end: a.scheduled_end,
+        actual_start: a.scheduled_start,
+        actual_end: a.scheduled_end,
+      })),
+    );
+    if (error && error.code !== '23505') throw new Error(error.message);
   }
 }
 
@@ -213,9 +179,8 @@ export interface UpsertWorkLogEntryInput {
   actual_start: string;
   actual_end: string;
   note?: string | null;
-  /** Present when editing a seeded row (keeps it 'roster' -> 'edited');
-   *  omitted for a brand-new manual entry. */
-  source_assignment_id?: string | null;
+  /** The existing row's source when editing one; omitted for a new entry. */
+  source?: WorkLogSource;
 }
 
 const WORK_LOG_QUERY_PREFIXES = new Set([
@@ -263,12 +228,13 @@ export function useUpsertWorkLogEntry() {
   return useMutation({
     mutationFn: async (input: UpsertWorkLogEntryInput) => {
       const db = requireSupabase();
+      // source_assignment_id is never written here: the roster link belongs
+      // to seedWeekFromRoster, and the copy this editor loaded may be stale.
       const row = {
         guard_id: guardId,
         target_date: input.target_date,
         shift: input.shift,
-        source: (input.source_assignment_id ? 'edited' : 'manual') satisfies WorkLogSource,
-        source_assignment_id: input.source_assignment_id ?? null,
+        source: (!input.id || input.source === 'manual' ? 'manual' : 'edited') satisfies WorkLogSource,
         actual_start: input.actual_start,
         actual_end: input.actual_end,
         note: input.note ?? null,

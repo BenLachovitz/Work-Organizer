@@ -1,6 +1,6 @@
 # TECHNICAL SPECIFICATION & ARCHITECTURE BLUEPRINT: AUTOMATED SECURITY GUARD SCHEDULER
 
-**Version:** 2.33.1 (build steps A–Y complete plus the double-shift display setting, the
+**Version:** 2.33.2 (build steps A–Y complete plus the double-shift display setting, the
 draft-preview export change, manager PIN-reset, a stale-past-week guard-view fix, two roster-
 editor polish items — an optionally coverage-occupying placeholder and split afternoon-
 segment shifts — the Yom Kippur special-coverage feature, the personal work log +
@@ -12,7 +12,7 @@ live and in daily use; deployed to production — the self-service forgot-PIN fe
 was fully reverted after a production session-persistence regression, see §14.1 Step AB and §14.3)
 **Roster Context:** Flexible team size, 6–12 registered guards, 9 currently active
 **Target Roster Week:** Sunday 9 August 2026 – Saturday 15 August 2026
-**Document Date:** 14 December 2026
+**Document Date:** 16 December 2026
 
 ---
 
@@ -507,6 +507,21 @@ was claimed against `(broadcast, 2026-10-18, guard)`, which `claim_notification_
 
 Migration 77 adds `notification_week()` — the earliest week that is `open` **and** whose deadline is
 still ahead, the meaning `is_week_open()` and the app already use — and both callers now use it.
+
+### 1.40 Changes in Version 2.33.2 — work-log duplicates after a roster change (16 December 2026)
+
+After a published roster was edited, or another version of the week was published, shifts appeared
+twice in guards' work logs, deleted shifts came back, and shifts taken off a guard stayed. The lazy
+seed recognised an already-logged shift only by `source_assignment_id`, but `save_run_assignments`
+deletes and re-inserts every assignment of the run, and each run version has its own ids.
+
+A log row now belongs to a shift by date + shift type, and the id is only the current link
+(`reconcileWeek()`, src/lib/workLogReconcile.ts, `npm run test:worklog`). On each load of a week:
+duplicates are removed; a roster or edited row whose shift is no longer the guard's is removed;
+manual rows are never touched; hours the guard typed win over a re-seeded copy; a deleted shift stays
+deleted, unless another copy of it already existed when it was deleted (the guard was removing a
+duplicate). Editing an existing row no longer writes `source_assignment_id`. No schema change;
+existing duplicates clear the next time the guard opens that week or month.
 
 ## 2. OPERATIONAL SCHEDULING RULES
 
@@ -3445,8 +3460,9 @@ trust model as every other self-service surface in this app.
 ### 15.2 Data model
 - **`work_log_entries`** — one row per worked shift (`target_date`, `actual_start`/`actual_end`,
   `source: roster | edited | manual`). Lazily seeded from a guard's own published roster on first read
-  of a week; a guard's own edited/manual rows are never touched by reseeding. Editable, addable, and
-  deletable by the guard from both the weekly and monthly views.
+  of a week and reconciled with it on every load (§1.40); manual rows are never touched, and an edited
+  row keeps its times for as long as the shift is still the guard's. Editable, addable, and deletable
+  by the guard from both the weekly and monthly views.
 - **`work_log_absences`** — a separate sick/vacation flow, not worked time; deliberately no
   leave-balance ledger (the app never checks whether a guard actually has days left).
 - **`payroll_rates` / `travel_rates`** — append-only rate history for the hourly wage and the flat
@@ -3508,4 +3524,4 @@ writing to it.
 
 ---
 
-_Specification v2.33.1 — revised 14 December 2026._
+_Specification v2.33.2 — revised 16 December 2026._

@@ -634,7 +634,7 @@ function WorkLogEntryEditor({
         actual_start: israelDateTime(date, startHour).toISOString(),
         actual_end: israelDateTime(date, endHour).toISOString(),
         note: note.trim() || null,
-        source_assignment_id: entry?.source_assignment_id,
+        source: entry?.source,
       },
       { onSuccess: onClose },
     );

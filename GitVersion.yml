@@ -10,12 +10,13 @@
 #
 # next-version is the seed GitVersion computes from when no higher version
 # can be derived from tags/branch history -- bumped with each shipped
-# version (see docs/BACKLOG.md's Versioning section). Currently 2.33.1:
-# scheduled reminders restored (migration 77). Before it, 2.33.0:
+# version (see docs/BACKLOG.md's Versioning section). Currently 2.33.2:
+# work-log duplicates after a published roster changes, fixed. Before it,
+# 2.33.1: scheduled reminders restored (migration 77), and 2.33.0:
 # a manager-only per-guard mark, "no minimum guarantee": falling short of
 # that guard's כמות costs nothing, so others are filled first. New table
 # guard_flags (migration 76); no solver change.
-next-version: 2.33.1
+next-version: 2.33.2
 mode: Mainline
 branches:
   main:
